@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Killer">
+<meta name="theme-color" content="#0a3f27">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Killer Pool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@500;600;700&display=swap">
+<style>
+/* VOICE everyday pub game: loud, chunky, readable from across the bar
+   IDEA the pool table itself plus the chalkboard by the dartboard where the landlord keeps score
+   PICTURE the felt table, wood rail and pockets, with whoever's on the cue written huge and their lives as red balls
+   COLOUR baize green ground, walnut rail, chalk white ink, pub-red balls for lives, the black for bonuses, yellow for "you're up"
+   TYPE Anton for names and numbers, Barlow for everything else
+   LAYOUT laptop: table left, chalkboard right; phone: table, three big buttons, then the board */
+:root{color-scheme:dark;--felt:#0d5a37;--felt2:#083e26;--rail:#4b2a16;--rail2:#2e180b;--chalk:#f4f1e8;--dim:#b9c9bd;--board:#18201c;--line:#2d3a33;--red:#d62839;--yellow:#f6c026;--black:#121212;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--felt2);color:var(--chalk);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:var(--line);font-weight:700;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.bar h1{font:400 34px/1.05 var(--display);letter-spacing:.01em;margin:0 auto 0 0}
+.bar .info{color:var(--dim);font-weight:600;white-space:nowrap;order:3;flex-basis:100%}
+@media(min-width:600px){.bar .info{order:0;flex-basis:auto;margin-right:8px}}
+.ghost{background:transparent;border:2px solid var(--line)}
+.ghost.on{border-color:var(--yellow);color:var(--yellow)}
+.table{position:relative;border-radius:28px;padding:16px;background:linear-gradient(160deg,#6b3d20,var(--rail) 40%,var(--rail2));box-shadow:0 10px 0 #1c0e05,inset 0 2px 0 #8a5a37}
+.felt{position:relative;border-radius:16px;background:radial-gradient(120% 90% at 50% 35%,#13784a,var(--felt) 55%,#0a4b2d);box-shadow:inset 0 0 0 3px #0a4128,inset 0 8px 30px rgba(0,0,0,.35);padding:clamp(22px,5vw,44px) clamp(18px,4vw,40px);text-align:center;min-height:300px;display:grid;align-content:center;gap:14px}
+.pk{position:absolute;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 50% 60%,#000 55%,#1a1a1a);box-shadow:0 0 0 4px #24140a}
+.pk.a{top:4px;left:4px}.pk.b{top:4px;right:4px}.pk.c{bottom:4px;left:4px}.pk.d{bottom:4px;right:4px}.pk.e{top:2px;left:calc(50% - 15px)}.pk.f{bottom:2px;left:calc(50% - 15px)}
+.cue{color:var(--yellow);font-weight:700;font-size:17px}
+.who{font:400 clamp(48px,13vw,104px)/1 var(--display);letter-spacing:.01em;overflow-wrap:anywhere;text-shadow:0 3px 0 rgba(0,0,0,.35);margin:0}
+.lives{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.ball{--s:46px;width:var(--s);height:var(--s);border-radius:50%;display:inline-block;flex:none;background:radial-gradient(circle at 32% 28%,#ff8a8f 0 8%,#ec3446 22%,var(--red) 50%,#8c1020 100%);box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.ball.off{background:transparent;box-shadow:inset 0 0 0 3px rgba(255,255,255,.22)}
+.ball.drop{animation:drop .7s ease-in forwards}
+.ball.gain{animation:pop .5s ease-out}
+@keyframes drop{0%{transform:none}30%{transform:translateY(-8px)}100%{transform:translateY(60px) scale(.4);opacity:0}}
+@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.15)}100%{transform:none}}
+.next{color:var(--dim);font-weight:600}
+.next b{color:var(--chalk)}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.acts button{min-height:84px;border-radius:18px;font-size:20px;display:grid;place-items:center;gap:2px;padding:10px 6px;line-height:1.1}
+.acts small{font-size:13px;font-weight:600;opacity:.85}
+.b-pot{background:var(--chalk);color:#10301f;box-shadow:0 5px 0 #b8b2a0}
+.b-miss{background:var(--red);color:#fff;box-shadow:0 5px 0 #7d0f1c}
+.b-black{background:var(--black);color:#fff;box-shadow:0 5px 0 #000,inset 0 0 0 2px #333}
+.msg{margin:14px 0 0;min-height:24px;font-weight:600;color:var(--dim);text-align:center}
+.msg b{color:var(--chalk)}
+.board{background:var(--board);border-radius:20px;padding:18px;box-shadow:inset 0 0 0 6px #2a1a0e,inset 0 0 40px rgba(255,255,255,.03)}
+.board h2{font:400 26px/1.05 var(--display);margin:4px 4px 12px;letter-spacing:.01em}
+.row{display:flex;align-items:center;gap:10px;padding:10px 6px;border-top:1px dashed var(--line)}
+.row .nm{flex:1;font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.row .mini{display:flex;gap:5px}
+.row .ball{--s:18px;box-shadow:none}
+.row .ball.off{box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+.tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap;background:var(--line);color:var(--dim)}
+.tag.up{background:var(--yellow);color:#231a00}
+.tag.nx{background:transparent;box-shadow:inset 0 0 0 2px var(--yellow);color:var(--yellow)}
+.row.done .nm{color:var(--dim)}
+.row.out .nm{text-decoration:line-through;color:#6f7d74}
+.row.out .mini{display:none}
+.adj{display:flex;gap:6px}
+.adj button{min-width:44px;padding:0 10px;font-size:20px}
+.adj .rm{font-size:14px;background:#3a1a1f;color:#ffb3bb}
+.addrow{display:flex;gap:8px;margin-top:12px}
+.addrow input{flex:1;height:48px;border-radius:12px;border:2px solid var(--line);background:#0f1512;padding:0 14px;font-size:16px}
+.log{margin:14px 4px 0;padding:0;list-style:none;color:var(--dim);font-size:14px}
+.log li{padding:3px 0}
+.play{display:grid;gap:22px}
+@media(min-width:900px){.play{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.board{position:sticky;top:16px}}
+.setup{max-width:640px;margin:0 auto;display:grid;gap:20px}
+.setup .felt{min-height:0;text-align:left;align-content:start}
+.setup h2{font:400 clamp(40px,10vw,64px)/1.05 var(--display);margin:0}
+.setup p{margin:0;color:var(--dim);font-size:17px}
+.rules{margin:0;padding-left:20px;color:var(--chalk)}
+.rules li{margin:3px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--chalk);color:#10301f;border-radius:99px;padding:4px 4px 4px 14px;font-weight:700;font-size:17px}
+.chip button{min-height:36px;min-width:36px;padding:0;border-radius:50%;background:transparent;color:#10301f;font-size:20px}
+.hint{font-size:14px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hint button{min-height:36px;font-size:14px;background:transparent;text-decoration:underline;padding:0 4px}
+.step{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.step b{font:400 34px/1 var(--display);min-width:1.2em;text-align:center}
+.go{min-height:64px;font-size:22px;background:var(--yellow);color:#231a00;box-shadow:0 5px 0 #a47d0a;border-radius:18px}
+.setup .over{text-align:center;justify-items:center}
+.setup .who{color:var(--chalk)}
+.over .who{font-size:clamp(56px,16vw,120px)}
+.eight{width:110px;height:110px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 30% 26%,#555 0 6%,#222 20%,var(--black) 60%);display:grid;place-items:center;box-shadow:0 8px 0 rgba(0,0,0,.4);animation:pop .7s ease-out}
+.eight span{text-align:center;width:46px;height:46px;border-radius:50%;background:var(--chalk);color:#111;font:400 28px/46px var(--display)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:8px 6px;border-top:1px dashed var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--dim);font-weight:600;border-top:0}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sure{background:var(--red);color:#fff}
+@media(max-width:600px){.acts button{min-height:92px;font-size:19px}.table{padding:12px;border-radius:22px}.felt{min-height:250px}.pk{width:24px;height:24px}.pk.e,.pk.f{left:calc(50% - 12px)}.ball{--s:40px}table{font-size:14px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.ball.drop,.ball.gain,.eight{animation:none}.ball.drop{opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p style="padding:40px 0">Racking up…</p></div>
+<script>
+{
+const KEY='killer-pool-v1';
+const SAMPLE=['Dave','Shaz','Big Mick','Priya','Tommo','Jen'];
+const app=document.getElementById('app');
+let S=null,undo=[],manage=false,confirmNew=false,anim=null;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const byId=id=>S.players.find(p=>p.id===id);
+const alive=()=>S.players.filter(p=>p.lives>0);
+const plural=(n,w)=>n+' '+(n===1?w:w==='life'?'lives':w+'s');
+
+function blank(){return{phase:'setup',names:SAMPLE.slice(),sample:true,max:3,players:[],queue:[],round:0,last:null,log:[],winner:null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({S,undo:undo.slice(-40)}))}catch(e){}}
+function snap(){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()}
+
+function begin(names,max){
+  S={phase:'play',names:names.slice(),sample:false,max,round:0,last:null,log:[],winner:null,queue:[],
+     players:names.map((n,i)=>({id:i+1,name:n,lives:max,pots:0,misses:0,blacks:0}))};
+  undo=[];newRound();
+}
+function newRound(){
+  let q=shuffle(alive().map(p=>p.id));
+  if(q.length>1&&q[0]===S.last)[q[0],q[1]]=[q[1],q[0]];
+  S.queue=q;S.round++;
+}
+function advance(){
+  S.queue=S.queue.filter(id=>{const p=byId(id);return p&&p.lives>0});
+  const a=alive();
+  if(a.length<=1&&S.players.length>1){S.phase='over';S.winner=a[0]?a[0].id:null;return}
+  if(!S.queue.length)newRound();
+}
+function note(t){S.log.unshift(t);S.log=S.log.slice(0,6)}
+
+function shoot(kind){
+  const p=byId(S.queue[0]);if(!p)return;
+  snap();anim=null;
+  if(kind==='pot'){p.pots++;note(`<b>${esc(p.name)}</b> potted, keeps ${plural(p.lives,'life')}`)}
+  if(kind==='miss'){p.misses++;p.lives--;anim={id:p.id,type:'drop',i:p.lives};
+    note(p.lives?`<b>${esc(p.name)}</b> missed, down to ${plural(p.lives,'life')}`:`<b>${esc(p.name)}</b> missed and is out`)}
+  if(kind==='black'){p.blacks++;
+    if(p.lives<S.max){p.lives++;anim={id:p.id,type:'gain',i:p.lives-1};note(`<b>${esc(p.name)}</b> potted the black, up to ${plural(p.lives,'life')}`)}
+    else note(`<b>${esc(p.name)}</b> potted the black on full lives, no bonus`)}
+  S.last=p.id;S.queue.shift();advance();save();render();
+}
+function adjust(id,d){
+  const p=byId(id);if(!p)return;snap();anim=null;
+  const was=p.lives;p.lives=Math.max(0,Math.min(S.max,p.lives+d));
+  if(was===0&&p.lives>0&&!S.queue.includes(id))S.queue.push(id);
+  note(`Scorer changed <b>${esc(p.name)}</b> to ${plural(p.lives,'life')}`);
+  advance();save();render();
+}
+function removeP(id){
+  const p=byId(id);if(!p)return;snap();anim=null;
+  S.players=S.players.filter(x=>x.id!==id);note(`<b>${esc(p.name)}</b> left the game`);
+  advance();save();render();
+}
+function addLate(name){
+  name=name.trim().slice(0,20);if(!name)return;snap();anim=null;
+  const id=Math.max(0,...S.players.map(p=>p.id))+1;
+  S.players.push({id,name,lives:S.max,pots:0,misses:0,blacks:0});S.queue.push(id);
+  note(`<b>${esc(name)}</b> joined on ${plural(S.max,'life')}`);save();render();
+}
+
+function balls(p,cls=''){
+  let h='';for(let i=0;i<S.max;i++){
+    let c=i<p.lives?'ball':'ball off';
+    if(anim&&anim.id===p.id&&anim.i===i)c=anim.type==='drop'?'ball drop':'ball gain';
+    h+=`<span class="${c}${cls}"></span>`}
+  return h;
+}
+
+function renderSetup(){
+  const n=S.names;
+  app.innerHTML=`<section class="setup">
+  <div class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span>
+   <div class="felt"><h2>Killer</h2><p>Pub pool for any number of players.</p>
+   <ol class="rules"><li>Everyone starts on ${plural(S.max,'life')}.</li><li>Each round the order is drawn at random, and everyone shoots once.</li><li>Pot a ball and you keep your lives. Miss and you lose one.</li><li>Pot the black and you get a life back, up to ${S.max}.</li><li>Last one with a life left wins.</li></ol></div></div>
+  <div class="board">
+   <h2>Who's playing?</h2>
+   <form class="addrow" id="addf"><input id="nm" placeholder="Add a name" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Player name"><button>Add</button></form>
+   <div class="chips" style="margin-top:14px">${n.map((x,i)=>`<span class="chip">${esc(x)}<button data-rm="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join('')||'<span class="hint">No players yet.</span>'}</div>
+   <div class="hint" style="margin-top:10px"><span>${S.sample?'Sample names, swap in your lot.':plural(n.length,'player')}</span>${n.length?'<button id="clr">Clear all</button>':''}</div>
+   <div class="step" style="margin-top:16px"><span style="flex:1;font-weight:700">Lives each</span>
+    <button data-lv="-1" aria-label="Fewer lives">−</button><b>${S.max}</b><button data-lv="1" aria-label="More lives">+</button></div>
+  </div>
+  <button class="go" id="go" ${n.length<2?'disabled':''}>Break off</button>
+  </section>`;
+  const inp=document.getElementById('nm');
+  document.getElementById('addf').onsubmit=e=>{e.preventDefault();const v=inp.value.trim().slice(0,20);if(!v)return;
+    if(S.sample){S.names=[];S.sample=false}
+    S.names.push(v);save();render();document.getElementById('nm').focus()};
+  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{S.names.splice(+b.dataset.rm,1);S.sample=false;save();render()});
+  app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{S.max=Math.max(1,Math.min(6,S.max+ +b.dataset.lv));save();render()});
+  const c=document.getElementById('clr');if(c)c.onclick=()=>{S.names=[];S.sample=false;save();render()};
+  document.getElementById('go').onclick=()=>{if(S.names.length<2)return;begin(S.names,S.max);save();render()};
+}
+
+function rowFor(p){
+  const qi=S.queue.indexOf(p.id);
+  let cls='row',tag='';
+  if(p.lives<=0){cls+=' out';tag='<span class="tag">Out</span>'}
+  else if(qi===0)tag='<span class="tag up">On the cue</span>';
+  else if(qi===1)tag='<span class="tag nx">Next</span>';
+  else if(qi>1)tag=`<span class="tag">To shoot</span>`;
+  else{cls+=' done';tag='<span class="tag">Shot</span>'}
+  const ctl=manage?`<span class="adj"><button data-adj="${p.id}" data-d="-1" aria-label="Take a life from ${esc(p.name)}">−</button><button data-adj="${p.id}" data-d="1" aria-label="Give a life to ${esc(p.name)}">+</button><button class="rm" data-del="${p.id}">Remove</button></span>`:tag;
+  return `<div class="${cls}"><span class="nm">${esc(p.name)}</span><span class="mini">${balls(p)}</span>${ctl}</div>`;
+}
+
+function renderPlay(){
+  const p=byId(S.queue[0]),nx=byId(S.queue[1]);
+  const order=[...S.queue.map(byId).filter(Boolean),...S.players.filter(x=>x.lives>0&&!S.queue.includes(x.id)),...S.players.filter(x=>x.lives<=0)];
+  const left=S.queue.length;
+  app.innerHTML=`<header class="bar"><h1>Killer</h1><span class="info">Round ${S.round} · ${plural(alive().length,'player')} left</span>
+   <button class="ghost" id="und" ${undo.length?'':'disabled'}>Undo</button><button class="ghost${manage?' on':''}" id="mng">${manage?'Done':'Edit'}</button></header>
+  <main class="play"><div>
+   <section class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span><span class="pk e"></span><span class="pk f"></span>
+    <div class="felt"><span class="cue">On the cue</span><p class="who">${esc(p?p.name:'')}</p><div class="lives" aria-label="${p?plural(p.lives,'life'):''}">${p?balls(p):''}</div>
+    <span class="next">${nx?`Next up: <b>${esc(nx.name)}</b>`:'Last shot of the round, then a new draw'}</span></div></section>
+   <div class="acts"><button class="b-pot" data-k="pot">Potted<small>keep lives</small></button><button class="b-miss" data-k="miss">Missed<small>lose a life</small></button><button class="b-black" data-k="black">The black<small>${p&&p.lives>=S.max?'no bonus on full':'+1 life'}</small></button></div>
+   <p class="msg">${S.log[0]||`Round 1, the order's been drawn. ${plural(left,'shot')} this round.`}</p>
+  </div>
+  <aside class="board"><h2>Scoreboard</h2>${order.map(rowFor).join('')}
+   ${manage?`<form class="addrow" id="late"><input id="lt" placeholder="Late arrival" maxlength="20" autocomplete="off" aria-label="Late player name"><button>Add</button></form>
+   <div class="twin" style="margin-top:14px"><button class="${confirmNew?'sure':'ghost'}" id="ng">${confirmNew?'Tap again to end':'End game'}</button><button class="ghost" id="rs">Reshuffle round</button></div>`:''}
+   ${S.log.length>1?`<ul class="log">${S.log.slice(1).map(l=>`<li>${l}</li>`).join('')}</ul>`:''}
+  </aside></main>`;
+  bindCommon();
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>shoot(b.dataset.k));
+  app.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>adjust(+b.dataset.adj,+b.dataset.d));
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeP(+b.dataset.del));
+  const lf=document.getElementById('late');if(lf)lf.onsubmit=e=>{e.preventDefault();addLate(document.getElementById('lt').value)};
+  const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{snap();S.queue=shuffle(S.queue);note('Scorer redrew the rest of this round');save();render()};
+}
+
+function renderOver(){
+  const w=byId(S.winner);
+  const rows=S.players.slice().sort((a,b)=>(b.id===S.winner)-(a.id===S.winner)||b.lives-a.lives||b.pots-a.pots);
+  app.innerHTML=`<header class="bar"><h1>Killer</h1><button class="ghost" id="und" ${undo.length?'':'disabled'}>Undo last shot</button></header>
+  <section class="setup"><div class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span>
+   <div class="felt over"><div class="eight"><span>8</span></div><span class="cue">${w?'Winner after '+plural(S.round,'round'):'Nobody left standing'}</span><p class="who">${esc(w?w.name:'No winner')}</p>${w?`<div class="lives">${balls(w)}</div>`:''}</div></div>
+   <div class="board"><h2>The damage</h2><div class="scroll"><table><thead><tr><th>Player</th><th>Pots</th><th>Misses</th><th>Blacks</th><th>Lives</th></tr></thead>
+    <tbody>${rows.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pots}</td><td>${p.misses}</td><td>${p.blacks}</td><td>${p.lives}</td></tr>`).join('')}</tbody></table></div></div>
+   <button class="go" id="again">Rematch, same players</button><button class="ghost" id="fresh" style="min-height:56px">New players</button></section>`;
+  bindCommon();
+  document.getElementById('again').onclick=()=>{begin(S.players.map(p=>p.name),S.max);save();render()};
+  document.getElementById('fresh').onclick=()=>{const m=S.max,names=S.players.map(p=>p.name);S=blank();S.max=m;S.names=names;S.sample=false;undo=[];save();render()};
+}
+
+function bindCommon(){
+  const u=document.getElementById('und');if(u)u.onclick=()=>{if(!undo.length)return;S=JSON.parse(undo.pop());anim=null;confirmNew=false;save();render()};
+  const m=document.getElementById('mng');if(m)m.onclick=()=>{manage=!manage;confirmNew=false;render()};
+  const ng=document.getElementById('ng');if(ng)ng.onclick=()=>{if(!confirmNew){confirmNew=true;render();return}
+    const m=S.max,names=S.players.map(p=>p.name);S=blank();S.max=m;S.names=names;S.sample=false;undo=[];manage=false;confirmNew=false;save();render()};
+}
+
+function render(){
+  if(S.phase==='play'&&!S.queue.length)advance();
+  if(S.phase==='setup')renderSetup();else if(S.phase==='over')renderOver();else renderPlay();
+  anim=null;
+}
+
+function start(data){
+  let d=data&&data.S?data:null;
+  if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){d=null}}
+  if(d&&d.S&&d.S.phase){S=d.S;undo=Array.isArray(d.undo)?d.undo:[]}else S=blank();
+  render();
+}
+window.claude?.hot?.snapshot?.(()=>({S,undo}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

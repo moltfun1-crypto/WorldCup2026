@@ -1,0 +1,13 @@
+{
+  "name": "Killer Pool",
+  "short_name": "Killer",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#083e26",
+  "theme_color": "#0a3f27",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
