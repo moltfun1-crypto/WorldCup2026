@@ -135,9 +135,7 @@ function begin(names,max){
   undo=[];newRound();
 }
 function newRound(){
-  let q=shuffle(alive().map(p=>p.id));
-  if(q.length>1&&q[0]===S.last)[q[0],q[1]]=[q[1],q[0]];
-  S.queue=q;S.round++;
+  S.queue=shuffle(alive().map(p=>p.id));S.round++;
 }
 function advance(){
   S.queue=S.queue.filter(id=>{const p=byId(id);return p&&p.lives>0});
@@ -152,11 +150,11 @@ function shoot(kind){
   snap();anim=null;
   if(kind==='pot'){p.pots++;note(`<b>${esc(p.name)}</b> potted, keeps ${plural(p.lives,'life')}`)}
   if(kind==='miss'){p.misses++;p.lives--;anim={id:p.id,type:'drop',i:p.lives};
-    note(p.lives?`<b>${esc(p.name)}</b> missed, down to ${plural(p.lives,'life')}`:`<b>${esc(p.name)}</b> missed and is out`)}
+    note(p.lives?`<b>${esc(p.name)}</b> missed or fouled, down to ${plural(p.lives,'life')}`:`<b>${esc(p.name)}</b> missed or fouled and is out`)}
   if(kind==='black'){p.blacks++;
     if(p.lives<S.max){p.lives++;anim={id:p.id,type:'gain',i:p.lives-1};note(`<b>${esc(p.name)}</b> potted the black, up to ${plural(p.lives,'life')}`)}
     else note(`<b>${esc(p.name)}</b> potted the black on full lives, no bonus`)}
-  S.last=p.id;S.queue.shift();advance();save();render();
+  S.last=p.id;S.queue=shuffle(S.queue.slice(1));advance();save();render();
 }
 function adjust(id,d){
   const p=byId(id);if(!p)return;snap();anim=null;
@@ -190,7 +188,7 @@ function renderSetup(){
   app.innerHTML=`<section class="setup">
   <div class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span>
    <div class="felt"><h2>Killer</h2><p>Pub pool for any number of players.</p>
-   <ol class="rules"><li>Everyone starts on ${plural(S.max,'life')}.</li><li>Each round the order is drawn at random, and everyone shoots once.</li><li>Pot a ball and you keep your lives. Miss and you lose one.</li><li>Pot the black and you get a life back, up to ${S.max}.</li><li>Last one with a life left wins.</li></ol></div></div>
+   <ol class="rules"><li>Everyone starts on ${plural(S.max,'life')}.</li><li>Shooters are picked at random until everyone still in has had a go, then a new round starts. You can go last in one round and first in the next.</li><li>Pot a ball and you keep your lives. Miss or foul and you lose one.</li><li>Pot the black and you get a life back, up to ${S.max}.</li><li>Last one with a life left wins.</li></ol></div></div>
   <div class="board">
    <h2>Who's playing?</h2>
    <form class="addrow" id="addf"><input id="nm" placeholder="Add a name" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Player name"><button>Add</button></form>
@@ -216,29 +214,28 @@ function rowFor(p){
   let cls='row',tag='';
   if(p.lives<=0){cls+=' out';tag='<span class="tag">Out</span>'}
   else if(qi===0)tag='<span class="tag up">On the cue</span>';
-  else if(qi===1)tag='<span class="tag nx">Next</span>';
-  else if(qi>1)tag=`<span class="tag">To shoot</span>`;
+  else if(qi>0)tag='<span class="tag nx">Still to shoot</span>';
   else{cls+=' done';tag='<span class="tag">Shot</span>'}
   const ctl=manage?`<span class="adj"><button data-adj="${p.id}" data-d="-1" aria-label="Take a life from ${esc(p.name)}">−</button><button data-adj="${p.id}" data-d="1" aria-label="Give a life to ${esc(p.name)}">+</button><button class="rm" data-del="${p.id}">Remove</button></span>`:tag;
   return `<div class="${cls}"><span class="nm">${esc(p.name)}</span><span class="mini">${balls(p)}</span>${ctl}</div>`;
 }
 
 function renderPlay(){
-  const p=byId(S.queue[0]),nx=byId(S.queue[1]);
-  const order=[...S.queue.map(byId).filter(Boolean),...S.players.filter(x=>x.lives>0&&!S.queue.includes(x.id)),...S.players.filter(x=>x.lives<=0)];
+  const p=byId(S.queue[0]),rest=S.queue.length-1;
+  const order=[...(p?[p]:[]),...S.players.filter(x=>x.lives>0&&S.queue.includes(x.id)&&x!==p),...S.players.filter(x=>x.lives>0&&!S.queue.includes(x.id)),...S.players.filter(x=>x.lives<=0)];
   const left=S.queue.length;
   app.innerHTML=`<header class="bar"><h1>Killer</h1><span class="info">Round ${S.round} · ${plural(alive().length,'player')} left</span>
    <button class="ghost" id="und" ${undo.length?'':'disabled'}>Undo</button><button class="ghost${manage?' on':''}" id="mng">${manage?'Done':'Edit'}</button></header>
   <main class="play"><div>
    <section class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span><span class="pk e"></span><span class="pk f"></span>
     <div class="felt"><span class="cue">On the cue</span><p class="who">${esc(p?p.name:'')}</p><div class="lives" aria-label="${p?plural(p.lives,'life'):''}">${p?balls(p):''}</div>
-    <span class="next">${nx?`Next up: <b>${esc(nx.name)}</b>`:'Last shot of the round, then a new draw'}</span></div></section>
-   <div class="acts"><button class="b-pot" data-k="pot">Potted<small>keep lives</small></button><button class="b-miss" data-k="miss">Missed<small>lose a life</small></button><button class="b-black" data-k="black">The black<small>${p&&p.lives>=S.max?'no bonus on full':'+1 life'}</small></button></div>
-   <p class="msg">${S.log[0]||`Round 1, the order's been drawn. ${plural(left,'shot')} this round.`}</p>
+    <span class="next">${rest?`<b>${rest}</b> still to shoot this round`:'<b>Last shot of the round</b>, then everyone left goes back in the hat'}</span></div></section>
+   <div class="acts"><button class="b-pot" data-k="pot">Potted<small>keep lives</small></button><button class="b-miss" data-k="miss">Missed<small>or foul: −1 life</small></button><button class="b-black" data-k="black">The black<small>${p&&p.lives>=S.max?'no bonus on full':'+1 life'}</small></button></div>
+   <p class="msg">${S.log[0]||`Picked at random. ${plural(left,'player')} to shoot this round.`}</p>
   </div>
   <aside class="board"><h2>Scoreboard</h2>${order.map(rowFor).join('')}
    ${manage?`<form class="addrow" id="late"><input id="lt" placeholder="Late arrival" maxlength="20" autocomplete="off" aria-label="Late player name"><button>Add</button></form>
-   <div class="twin" style="margin-top:14px"><button class="${confirmNew?'sure':'ghost'}" id="ng">${confirmNew?'Tap again to end':'End game'}</button><button class="ghost" id="rs">Reshuffle round</button></div>`:''}
+   <div class="twin" style="margin-top:14px"><button class="${confirmNew?'sure':'ghost'}" id="ng">${confirmNew?'Tap again to end':'End game'}</button><button class="ghost" id="rs">Redraw shooter</button></div>`:''}
    ${S.log.length>1?`<ul class="log">${S.log.slice(1).map(l=>`<li>${l}</li>`).join('')}</ul>`:''}
   </aside></main>`;
   bindCommon();
@@ -246,7 +243,7 @@ function renderPlay(){
   app.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>adjust(+b.dataset.adj,+b.dataset.d));
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeP(+b.dataset.del));
   const lf=document.getElementById('late');if(lf)lf.onsubmit=e=>{e.preventDefault();addLate(document.getElementById('lt').value)};
-  const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{snap();S.queue=shuffle(S.queue);note('Scorer redrew the rest of this round');save();render()};
+  const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{snap();S.queue=shuffle(S.queue);note('Scorer redrew who is on the cue');save();render()};
 }
 
 function renderOver(){
