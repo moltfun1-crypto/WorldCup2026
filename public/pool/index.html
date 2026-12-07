@@ -107,6 +107,23 @@ th:first-child,td:first-child{text-align:left;white-space:normal}
 th{color:var(--dim);font-weight:600;border-top:0}
 .twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .sure{background:var(--red);color:#fff}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.seg button{background:transparent;border:2px solid var(--line)}
+.seg button.on{background:var(--yellow);border-color:var(--yellow);color:#231a00}
+.field{height:48px;border-radius:12px;border:2px solid var(--line);background:#0f1512;padding:0 12px;font-size:16px;width:100%}
+.money{display:flex;align-items:center;gap:6px;width:130px}
+.money span{font:400 26px/1 var(--display)}
+.pcts{display:grid;gap:8px;margin-top:12px}
+.pc{display:grid;grid-template-columns:3.2em 96px auto minmax(0,1fr);align-items:center;gap:8px}
+.pc b{font:400 22px/1 var(--display)}
+.pc .amt{text-align:right;font-weight:700;white-space:nowrap}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets button{min-height:38px;font-size:14px;background:transparent;border:2px solid var(--line);border-radius:99px}
+.potline{font-weight:700;color:var(--yellow);margin:0 4px 6px}
+.warn{color:#ffb3bb}
+.prize td:last-child{color:var(--yellow);font-weight:700}
+.prize th:nth-child(2){text-align:left}
+.prize td:first-child,.prize th:first-child{width:4em}
 @media(max-width:600px){.acts button{min-height:92px;font-size:19px}.table{padding:12px;border-radius:22px}.felt{min-height:250px}.pk{width:24px;height:24px}.pk.e,.pk.f{left:calc(50% - 12px)}.ball{--s:40px}table{font-size:14px}th,td{padding:6px 4px}}
 @media(prefers-reduced-motion:reduce){.ball.drop,.ball.gain,.eight{animation:none}.ball.drop{opacity:0}}
 </style>
@@ -123,14 +140,41 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const byId=id=>S.players.find(p=>p.id===id);
 const alive=()=>S.players.filter(p=>p.lives>0);
-const plural=(n,w)=>n+' '+(n===1?w:w==='life'?'lives':w+'s');
+const plural=(n,w)=>n+' '+(n===1?w:w==='life'?'lives':w==='entry'?'entries':w+'s');
 
-function blank(){return{phase:'setup',names:SAMPLE.slice(),sample:true,max:3,players:[],queue:[],round:0,last:null,log:[],winner:null}}
+const PRE={2:[[70,30],[60,40],[50,50]],3:[[60,30,10],[50,30,20],[70,20,10]],4:[[50,25,15,10],[40,30,20,10]],5:[[40,25,15,12,8],[30,25,20,15,10]]};
+const ORD=['1st','2nd','3rd','4th','5th'];
+const defPot=()=>({on:false,entry:200,mode:'all',pcts:[70,30]});
+const gbp=p=>'£'+(p%100?(p/100).toFixed(2):p/100);
+function blank(){return{phase:'setup',names:SAMPLE.slice(),sample:true,max:3,players:[],queue:[],round:0,last:null,log:[],winner:null,pot:defPot()}}
+function backToSetup(){const m=S.max,pot=S.pot,names=S.players.map(p=>p.name);S=blank();S.max=m;S.pot=pot;S.names=names;S.sample=false;undo=[];manage=false;confirmNew=false;save();render()}
+const potOn=()=>S.pot&&S.pot.on&&S.pot.entry>0;
+const potTotal=n=>S.pot.entry*n;
+function shares(total){
+  const pc=S.pot.mode==='all'?[100]:S.pot.pcts;
+  const a=pc.map(x=>Math.floor(total*x/100));a[0]+=total-a.reduce((x,y)=>x+y,0);return a;
+}
+function potProblem(n){
+  if(!S.pot.on)return'';
+  if(!(S.pot.entry>0))return'Set an entry amount, or switch the pot off.';
+  if(S.pot.mode==='split'){const sum=S.pot.pcts.reduce((x,y)=>x+(+y||0),0);
+    if(sum!==100)return`Percentages add up to ${sum}%, they need to make 100%.`;
+    if(S.pot.pcts.length>n)return`Paying ${S.pot.pcts.length} places needs at least ${S.pot.pcts.length} players.`}
+  return'';
+}
+function payouts(){
+  const rank=[...(S.winner?[S.winner]:[]),...(S.outOrder||[]).slice().reverse()].map(byId).filter(Boolean);
+  const a=shares(potTotal(S.entries));const res=[];let spare=0;
+  a.forEach((amt,i)=>{if(rank[i])res.push({place:ORD[i],name:rank[i].name,amt});else spare+=amt});
+  if(spare&&res[0])res[0].amt+=spare;
+  return res;
+}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({S,undo:undo.slice(-40)}))}catch(e){}}
 function snap(){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()}
 
 function begin(names,max){
-  S={phase:'play',names:names.slice(),sample:false,max,round:0,last:null,log:[],winner:null,queue:[],
+  const pot=S&&S.pot?S.pot:defPot();
+  S={phase:'play',names:names.slice(),sample:false,max,round:0,last:null,log:[],winner:null,queue:[],pot,entries:names.length,outOrder:[],
      players:names.map((n,i)=>({id:i+1,name:n,lives:max,pots:0,misses:0,blacks:0}))};
   undo=[];newRound();
 }
@@ -150,7 +194,7 @@ function shoot(kind){
   snap();anim=null;
   if(kind==='pot'){p.pots++;note(`<b>${esc(p.name)}</b> potted, keeps ${plural(p.lives,'life')}`)}
   if(kind==='miss'){p.misses++;p.lives--;anim={id:p.id,type:'drop',i:p.lives};
-    note(p.lives?`<b>${esc(p.name)}</b> missed or fouled, down to ${plural(p.lives,'life')}`:`<b>${esc(p.name)}</b> missed or fouled and is out`)}
+    note(p.lives?`<b>${esc(p.name)}</b> missed or fouled, down to ${plural(p.lives,'life')}`:`<b>${esc(p.name)}</b> missed or fouled and is out`);if(!p.lives)S.outOrder.push(p.id)}
   if(kind==='black'){p.blacks++;
     if(p.lives<S.max){p.lives++;anim={id:p.id,type:'gain',i:p.lives-1};note(`<b>${esc(p.name)}</b> potted the black, up to ${plural(p.lives,'life')}`)}
     else note(`<b>${esc(p.name)}</b> potted the black on full lives, no bonus`)}
@@ -160,19 +204,20 @@ function adjust(id,d){
   const p=byId(id);if(!p)return;snap();anim=null;
   const was=p.lives;p.lives=Math.max(0,Math.min(S.max,p.lives+d));
   if(was===0&&p.lives>0&&!S.queue.includes(id))S.queue.push(id);
+  S.outOrder=S.outOrder.filter(x=>x!==id);if(!p.lives)S.outOrder.push(id);
   note(`Scorer changed <b>${esc(p.name)}</b> to ${plural(p.lives,'life')}`);
   advance();save();render();
 }
 function removeP(id){
   const p=byId(id);if(!p)return;snap();anim=null;
-  S.players=S.players.filter(x=>x.id!==id);note(`<b>${esc(p.name)}</b> left the game`);
+  S.players=S.players.filter(x=>x.id!==id);S.outOrder=S.outOrder.filter(x=>x!==id);note(`<b>${esc(p.name)}</b> left the game${potOn()?', their entry stays in the pot':''}`);
   advance();save();render();
 }
 function addLate(name){
   name=name.trim().slice(0,20);if(!name)return;snap();anim=null;
   const id=Math.max(0,...S.players.map(p=>p.id))+1;
-  S.players.push({id,name,lives:S.max,pots:0,misses:0,blacks:0});S.queue.push(id);
-  note(`<b>${esc(name)}</b> joined on ${plural(S.max,'life')}`);save();render();
+  S.players.push({id,name,lives:S.max,pots:0,misses:0,blacks:0});S.queue.push(id);S.entries++;
+  note(`<b>${esc(name)}</b> joined on ${plural(S.max,'life')}${potOn()?`, pot now ${gbp(potTotal(S.entries))}`:''}`);save();render();
 }
 
 function balls(p,cls=''){
@@ -197,7 +242,16 @@ function renderSetup(){
    <div class="step" style="margin-top:16px"><span style="flex:1;font-weight:700">Lives each</span>
     <button data-lv="-1" aria-label="Fewer lives">−</button><b>${S.max}</b><button data-lv="1" aria-label="More lives">+</button></div>
   </div>
-  <button class="go" id="go" ${n.length<2?'disabled':''}>Break off</button>
+  <div class="board" id="potb">
+   <div class="step"><h2 style="flex:1;margin:4px;white-space:nowrap">Prize pot</h2><button class="ghost${S.pot.on?' on':''}" id="pton" aria-pressed="${S.pot.on}">${S.pot.on?'Playing for money':'Play for money'}</button></div>
+   ${S.pot.on?`<div class="step" style="margin-top:12px"><label for="fee" style="flex:1;font-weight:700">Entry each</label><span class="money"><span>£</span><input class="field" id="fee" type="number" inputmode="decimal" min="0" step="0.5" value="${S.pot.entry/100}"></span></div>
+   <div class="seg"><button data-mode="all" class="${S.pot.mode==='all'?'on':''}">Winner takes all</button><button data-mode="split" class="${S.pot.mode==='split'?'on':''}">Split it</button></div>
+   ${S.pot.mode==='split'?`<div class="step" style="margin-top:14px"><span style="flex:1;font-weight:700">Places paid</span><button data-pl="-1" aria-label="Fewer places">−</button><b>${S.pot.pcts.length}</b><button data-pl="1" aria-label="More places">+</button></div>
+   <div class="presets">${(PRE[S.pot.pcts.length]||[]).map((x,i)=>`<button data-pre="${i}">${x.join(' / ')}</button>`).join('')}</div>`:''}
+   <div class="pcts">${(S.pot.mode==='all'?[100]:S.pot.pcts).map((x,i)=>`<div class="pc"><b>${ORD[i]}</b>${S.pot.mode==='all'?'<span>100</span>':`<input class="field" data-pc="${i}" type="number" inputmode="numeric" min="0" max="100" value="${x}" aria-label="${ORD[i]} place percent">`}<span>%</span><span class="amt" id="amt${i}"></span></div>`).join('')}</div>
+   <p class="hint" id="potsum" style="margin-top:12px"></p>`:'<p class="hint" style="margin:8px 4px 0">Off. Just playing for pride.</p>'}
+  </div>
+  <button class="go" id="go">Break off</button>
   </section>`;
   const inp=document.getElementById('nm');
   document.getElementById('addf').onsubmit=e=>{e.preventDefault();const v=inp.value.trim().slice(0,20);if(!v)return;
@@ -206,7 +260,23 @@ function renderSetup(){
   app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{S.names.splice(+b.dataset.rm,1);S.sample=false;save();render()});
   app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{S.max=Math.max(1,Math.min(6,S.max+ +b.dataset.lv));save();render()});
   const c=document.getElementById('clr');if(c)c.onclick=()=>{S.names=[];S.sample=false;save();render()};
-  document.getElementById('go').onclick=()=>{if(S.names.length<2)return;begin(S.names,S.max);save();render()};
+  document.getElementById('go').onclick=()=>{if(S.names.length<2||potProblem(S.names.length))return;begin(S.names,S.max);save();render()};
+  document.getElementById('pton').onclick=()=>{S.pot.on=!S.pot.on;save();render()};
+  app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{S.pot.mode=b.dataset.mode;save();render()});
+  app.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{const k=Math.max(2,Math.min(5,S.pot.pcts.length+ +b.dataset.pl));S.pot.pcts=PRE[k][0].slice();save();render()});
+  app.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{S.pot.pcts=PRE[S.pot.pcts.length][+b.dataset.pre].slice();save();render()});
+  const fee=document.getElementById('fee');if(fee)fee.oninput=()=>{const v=parseFloat(fee.value);S.pot.entry=isFinite(v)?Math.max(0,Math.min(100000,Math.round(v*100))):0;save();updatePot()};
+  app.querySelectorAll('[data-pc]').forEach(x=>x.oninput=()=>{const v=parseInt(x.value,10);S.pot.pcts[+x.dataset.pc]=isFinite(v)?Math.max(0,Math.min(100,v)):0;save();updatePot()});
+  updatePot();
+}
+function updatePot(){
+  const n=S.names.length,go=document.getElementById('go'),prob=potProblem(n);
+  go.disabled=n<2||!!prob;
+  const sum=document.getElementById('potsum');if(!sum)return;
+  if(prob){sum.innerHTML=`<span class="warn">${esc(prob)}</span>`;for(let i=0;i<5;i++){const a=document.getElementById('amt'+i);if(a)a.textContent=''}return}
+  const t=potTotal(n),a=shares(t);
+  a.forEach((x,i)=>{const e=document.getElementById('amt'+i);if(e)e.textContent=gbp(x)});
+  sum.textContent=`${plural(n,'player')} × ${gbp(S.pot.entry)} = ${gbp(t)} in the pot. 2nd place is the last player knocked out.`;
 }
 
 function rowFor(p){
@@ -224,7 +294,7 @@ function renderPlay(){
   const p=byId(S.queue[0]),rest=S.queue.length-1;
   const order=[...(p?[p]:[]),...S.players.filter(x=>x.lives>0&&S.queue.includes(x.id)&&x!==p),...S.players.filter(x=>x.lives>0&&!S.queue.includes(x.id)),...S.players.filter(x=>x.lives<=0)];
   const left=S.queue.length;
-  app.innerHTML=`<header class="bar"><h1>Killer</h1><span class="info">Round ${S.round} · ${plural(alive().length,'player')} left</span>
+  app.innerHTML=`<header class="bar"><h1>Killer</h1><span class="info">Round ${S.round} · ${plural(alive().length,'player')} left${potOn()?` · Pot ${gbp(potTotal(S.entries))}`:''}</span>
    <button class="ghost" id="und" ${undo.length?'':'disabled'}>Undo</button><button class="ghost${manage?' on':''}" id="mng">${manage?'Done':'Edit'}</button></header>
   <main class="play"><div>
    <section class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span><span class="pk e"></span><span class="pk f"></span>
@@ -233,7 +303,7 @@ function renderPlay(){
    <div class="acts"><button class="b-pot" data-k="pot">Potted<small>keep lives</small></button><button class="b-miss" data-k="miss">Missed<small>or foul: −1 life</small></button><button class="b-black" data-k="black">The black<small>${p&&p.lives>=S.max?'no bonus on full':'+1 life'}</small></button></div>
    <p class="msg">${S.log[0]||`Picked at random. ${plural(left,'player')} to shoot this round.`}</p>
   </div>
-  <aside class="board"><h2>Scoreboard</h2>${order.map(rowFor).join('')}
+  <aside class="board"><h2>Scoreboard</h2>${potOn()?`<p class="potline">Pot ${gbp(potTotal(S.entries))}: ${S.pot.mode==='all'?'winner takes all':shares(potTotal(S.entries)).map((x,i)=>`${ORD[i]} ${gbp(x)}`).join(', ')}</p>`:''}${order.map(rowFor).join('')}
    ${manage?`<form class="addrow" id="late"><input id="lt" placeholder="Late arrival" maxlength="20" autocomplete="off" aria-label="Late player name"><button>Add</button></form>
    <div class="twin" style="margin-top:14px"><button class="${confirmNew?'sure':'ghost'}" id="ng">${confirmNew?'Tap again to end':'End game'}</button><button class="ghost" id="rs">Redraw shooter</button></div>`:''}
    ${S.log.length>1?`<ul class="log">${S.log.slice(1).map(l=>`<li>${l}</li>`).join('')}</ul>`:''}
@@ -247,24 +317,25 @@ function renderPlay(){
 }
 
 function renderOver(){
-  const w=byId(S.winner);
+  const w=byId(S.winner),pay=potOn()?payouts():[];
   const rows=S.players.slice().sort((a,b)=>(b.id===S.winner)-(a.id===S.winner)||b.lives-a.lives||b.pots-a.pots);
   app.innerHTML=`<header class="bar"><h1>Killer</h1><button class="ghost" id="und" ${undo.length?'':'disabled'}>Undo last shot</button></header>
   <section class="setup"><div class="table"><span class="pk a"></span><span class="pk b"></span><span class="pk c"></span><span class="pk d"></span>
-   <div class="felt over"><div class="eight"><span>8</span></div><span class="cue">${w?'Winner after '+plural(S.round,'round'):'Nobody left standing'}</span><p class="who">${esc(w?w.name:'No winner')}</p>${w?`<div class="lives">${balls(w)}</div>`:''}</div></div>
+   <div class="felt over"><div class="eight"><span>8</span></div><span class="cue">${w?'Winner after '+plural(S.round,'round')+(pay[0]&&pay[0].name===w.name?`, takes ${gbp(pay[0].amt)}`:''):'Nobody left standing'}</span><p class="who">${esc(w?w.name:'No winner')}</p>${w?`<div class="lives">${balls(w)}</div>`:''}</div></div>
+   ${pay.length?`<div class="board"><h2>Prize money</h2><div class="scroll"><table class="prize"><thead><tr><th>Place</th><th>Player</th><th>Wins</th></tr></thead><tbody>${pay.map(x=>`<tr><td>${x.place}</td><td style="text-align:left;white-space:normal">${esc(x.name)}</td><td>${gbp(x.amt)}</td></tr>`).join('')}</tbody></table></div><p class="hint" style="margin:10px 4px 0">Pot ${gbp(potTotal(S.entries))} from ${plural(S.entries,'entry')}.</p></div>`:''}
    <div class="board"><h2>The damage</h2><div class="scroll"><table><thead><tr><th>Player</th><th>Pots</th><th>Misses</th><th>Blacks</th><th>Lives</th></tr></thead>
     <tbody>${rows.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pots}</td><td>${p.misses}</td><td>${p.blacks}</td><td>${p.lives}</td></tr>`).join('')}</tbody></table></div></div>
    <button class="go" id="again">Rematch, same players</button><button class="ghost" id="fresh" style="min-height:56px">New players</button></section>`;
   bindCommon();
   document.getElementById('again').onclick=()=>{begin(S.players.map(p=>p.name),S.max);save();render()};
-  document.getElementById('fresh').onclick=()=>{const m=S.max,names=S.players.map(p=>p.name);S=blank();S.max=m;S.names=names;S.sample=false;undo=[];save();render()};
+  document.getElementById('fresh').onclick=backToSetup;
 }
 
 function bindCommon(){
   const u=document.getElementById('und');if(u)u.onclick=()=>{if(!undo.length)return;S=JSON.parse(undo.pop());anim=null;confirmNew=false;save();render()};
   const m=document.getElementById('mng');if(m)m.onclick=()=>{manage=!manage;confirmNew=false;render()};
   const ng=document.getElementById('ng');if(ng)ng.onclick=()=>{if(!confirmNew){confirmNew=true;render();return}
-    const m=S.max,names=S.players.map(p=>p.name);S=blank();S.max=m;S.names=names;S.sample=false;undo=[];manage=false;confirmNew=false;save();render()};
+    backToSetup()};
 }
 
 function render(){
@@ -277,6 +348,7 @@ function start(data){
   let d=data&&data.S?data:null;
   if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){d=null}}
   if(d&&d.S&&d.S.phase){S=d.S;undo=Array.isArray(d.undo)?d.undo:[]}else S=blank();
+  if(!S.pot)S.pot=defPot();if(!S.outOrder)S.outOrder=[];if(S.entries==null)S.entries=S.players.length;
   render();
 }
 window.claude?.hot?.snapshot?.(()=>({S,undo}));

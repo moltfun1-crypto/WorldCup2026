@@ -62,5 +62,6 @@ A separate pub game tracker lives at **<https://worldcuptimes.up.railway.app/poo
 
 - Everyone starts on 3 lives. Shooters are drawn at random until everyone still in has had a go, then a new round starts.
 - Pot: keep your lives. Miss or foul: lose one. Pot the black: get one back (up to the max).
+- Optional prize pot: set an entry fee, then winner takes all or split 2–5 places by percentage (2nd = last player knocked out).
 - Last player with a life left wins. Undo, edit lives, late joiners and rematch are built in; the game is saved on the phone.
 - On iPhone: open the link in Safari → Share → **Add to Home Screen** for the 8-ball icon and full-screen play.
